@@ -11,7 +11,7 @@ export class SampleRing {
     const n = this.buf.length;
     let src = chunk;
     if (src.length > n) src = src.subarray(src.length - n);
-    const at = this.written % n;
+    const at = (this.written + chunk.length - src.length) % n;
     const first = Math.min(src.length, n - at);
     this.buf.set(src.subarray(0, first), at);
     if (first < src.length) this.buf.set(src.subarray(first), 0);
