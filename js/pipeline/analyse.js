@@ -82,6 +82,8 @@ export function analyseAudio({ audio, fs, settings, noiseProfile = null, templat
     verdict = 'NO EDGE';
     confidence = (1 - score) * (1 - 0.5 * masking) * (timingKnown ? 1 : 0.8);
   }
+  // one phone mic never deserves certainty
+  confidence = Math.min(0.98, confidence);
   return { verdict, confidence, best, events, candidates, hp, clean, centre, masking, timingKnown };
 }
 
