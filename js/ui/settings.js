@@ -15,6 +15,8 @@ const FIELDS = [
   { key: 'windowMs', label: 'Listen ± this many ms around the ball at the bat', type: 'number', min: 30, max: 400, step: 10 },
   { key: 'useVideo', label: 'Use the camera to time the ball', type: 'checkbox',
     hint: 'Strongly recommended: only sounds at the moment the ball passes the bat count.' },
+  { key: 'autoCheck', label: 'Check every ball automatically', type: 'checkbox',
+    hint: 'Needs video and a bat zone. A badge shows the last ball; tap it after an appeal.' },
   { key: 'syncOffsetMs', label: 'Video lag behind sound (ms)', type: 'number', min: -300, max: 500, step: 5, hint: 'Measured by Setup → Clap sync.' },
   { key: 'noiseGate', label: 'Subtract recorded background noise', type: 'checkbox' },
   { key: 'bufferSeconds', label: 'Seconds kept in memory', type: 'number', min: 3, max: 10, step: 1 },
