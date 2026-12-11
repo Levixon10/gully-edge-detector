@@ -1,0 +1,13 @@
+{
+  "name": "gully-edge-detector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phone snickometer (UltraEdge-style) for gully/local cricket",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "bash scripts/serve.sh",
+    "bench": "node tools/benchmark.mjs"
+  },
+  "license": "MIT"
+}
