@@ -18,3 +18,4 @@ export function templatesFrom(taught) {
   for (const k of ['edge', 'pad', 'thud']) if (taught[k]?.length >= 3) t[k] = learnClass(taught[k]);
   return t.edge ? t : null;
 }
+export const clearNoiseProfile = () => drop('noiseProfile');
