@@ -17,7 +17,11 @@ export function analyse(rec, manualTime = null) {
 export async function runCheck(rec) {
   await go('processing');
   await nextFrame();
-  const result = analyse(rec);
+  await showCheck(rec, analyse(rec), true);
+}
+
+/** Store a finished check in history and open the result screen. */
+export async function showCheck(rec, result, fresh) {
   state.check = { ...rec, result };
   const hpAround = result.centre !== null
     ? result.hp.subarray(Math.max(0, Math.round((result.centre - 0.25) * result.fs)), Math.round((result.centre + 0.25) * result.fs))
@@ -26,5 +30,5 @@ export async function runCheck(rec) {
     at: Date.now(), verdict: result.verdict, confidence: +result.confidence.toFixed(3), timing: result.timing,
     demo: rec.demo ? rec.scene?.name ?? true : false, env: thumbEnvelope(hpAround),
   });
-  await go('result', { fresh: true });
+  await go('result', { fresh });
 }
