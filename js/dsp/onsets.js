@@ -23,7 +23,8 @@ export function detectTransients(xhp, fs, { thresholdDb = 12, hopMs = 0.5, winMs
   const floorOf = f => {
     const b = Math.floor(f / bl);
     const lo = Math.max(0, b - floorBlocks), hi = Math.min(blocks.length, b + floorBlocks + 1);
-    return Math.max(1e-7, median(blocks.slice(lo, hi)));
+    // -100 dBFS floor: digital silence must not make every blip "120 dB over noise"
+    return Math.max(1e-5, median(blocks.slice(lo, hi)));
   };
   const gap = Math.max(1, Math.round(minGapMs / hopMs));
   const events = [];
