@@ -37,11 +37,13 @@ export function logLikelihood(model, f) {
 export function templateEdgeProb(templates, f) {
   if (!templates?.edge) return null;
   const le = logLikelihood(templates.edge, f);
-  // Against "anything else": a broad background model unless pad was taught.
+  // Against "anything else": the taught pad/thud models if there are any,
+  // otherwise a reference level = the edge model's own likelihood at 2.5
+  // sigma on every feature (further away than that = not a nick).
   const others = ['pad', 'thud'].filter(k => templates[k]).map(k => logLikelihood(templates[k], f));
-  // distance-based fallback: an edge template that is very far away = not an edge
-  const far = -0.5 * FEATURE_KEYS.length * 9; // ~3 sigma on every feature
-  const lo = others.length ? Math.max(...others) : far + le * 0 + Object.values(templates.edge.stats).reduce((s, v) => s - Math.log(v.sd), 0);
+  const lo = others.length
+    ? Math.max(...others)
+    : Object.values(templates.edge.stats).reduce((s, v) => s - 0.5 * 2.5 ** 2 - Math.log(v.sd), 0);
   const d = Math.max(-30, Math.min(30, le - lo));
   return 1 / (1 + Math.exp(-d));
 }
