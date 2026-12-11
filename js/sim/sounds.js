@@ -96,6 +96,22 @@ export function voice(fs, { f0 = 190, durMs = 450, seed = 4 } = {}) {
 }
 
 /** Steady crowd/traffic murmur. */
+/** A bird's chirp: a fast downward whistle, 2.5-5 kHz, ~60 ms. */
+export function birdChirp(fs, { seed = 8, durMs = 60 } = {}) {
+  const rand = rng(seed);
+  const n = Math.round(fs * durMs / 1000);
+  const f1 = 4200 + 800 * rand(), f2 = 2600 + 400 * rand();
+  const x = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const u = i / n;
+    phase += 2 * Math.PI * (f1 + (f2 - f1) * u) / fs;
+    // quick 4 ms attack, smooth fade
+    x[i] = Math.sin(phase) * Math.min(1, i / (0.004 * fs)) * Math.sin(Math.PI * u) ** 0.5;
+  }
+  return normalise(x);
+}
+
 export function crowd(fs, n, { seed = 5 } = {}) {
   const rand = rng(seed);
   const x = lowpass(noise(n, rand), fs, 1800);
