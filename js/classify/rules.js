@@ -13,15 +13,19 @@ const over = (v, t, s) => (v - t) / s;           // positive when v > t
 export function classifyRules(f, ball = 'tennis') {
   const prof = BALL_PROFILES[ball] ?? BALL_PROFILES.tennis;
   const sharp = -softplus(over(f.attackMs, prof.maxAttackMs, 0.8)) - softplus(over(f.durMs, prof.maxDurMs, 6));
-  const bright = over(f.centroidHz, prof.minCentroid, 900) + 4 * (f.highRatio - 0.45);
+  // capped: past a point, "brighter" is no more evidence (and a residue of
+  // background subtraction can look very bright)
+  const bright = 3 * Math.tanh((over(f.centroidHz, prof.minCentroid, 900) + 4 * (f.highRatio - 0.45)) / 3);
   const tonal = 8 * (f.harmonicity - 0.6);
   const lingering = 6 * (f.sustain - 0.15);
+  const body = f.bodyLowRatio ?? f.lowRatio;
 
   const scores = {
     // short, bright, noisy (not tonal), over quickly
-    edge: 1.5 * sharp + 1.2 * bright + 3 * (f.flatness - 0.15) - Math.max(0, tonal) - Math.max(0, lingering) + 0.15 * (f.snrDb - 12),
-    // short but dull: bat/boot on the ground, stumps knocked
-    thud: 1.2 * sharp - 1.2 * bright + 3 * (f.lowRatio - 0.4),
+    edge: 1.5 * sharp + 1.2 * bright + 3 * (f.flatness - 0.15) - 2.5 * Math.max(0, tonal) - Math.max(0, lingering)
+      - 6 * Math.max(0, body - 0.35) - 4 * Math.max(0, f.lowRatio - 0.3),
+    // short but with a heavy low body: bat/boot on the ground, stumps knocked
+    thud: 1.2 * sharp - 0.6 * bright + 3 * (f.lowRatio - 0.4) + 6 * (body - 0.35),
     // slower and dull: ball on pad or body
     pad: 1.5 * over(f.attackMs, 1.5, 1) + over(f.decayMs, 6, 4) + 3 * (f.lowRatio - 0.4) - 0.5 * bright,
     // periodic and lasting: someone shouting
