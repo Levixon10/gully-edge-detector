@@ -30,7 +30,7 @@ export function classifyRules(f, ball = 'tennis') {
 
   const scores = {
     // short, bright, noisy (not tonal), over quickly
-    edge: 1.5 * sharp + 1.2 * bright + 3 * (f.flatness - 0.15) - 2.5 * Math.max(0, tonal) - Math.max(0, lingering) - 1.5 * peaky - 1.5 * stale
+    edge: 1.5 * sharp + 1.2 * bright + 3 * (f.flatness - 0.15) - 2.5 * Math.max(0, tonal) - Math.max(0, lingering) - 1.5 * peaky - 2.5 * stale
       - 2 * softplus(shake / 2.5),
     // short but with a heavy low body: bat/boot on the ground, stumps knocked
     thud: 1.2 * sharp + shake / 3 + 2 * (body - 0.35),
