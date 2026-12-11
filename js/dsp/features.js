@@ -69,14 +69,19 @@ export function transientFeatures(raw, xhp, fs, ev) {
   // carry most of their energy below 800 Hz once the first crack is over.
   const long = powerSpectrum(raw, fs, Math.max(0, onset - ms(0.5)), ms(16));
   const longPre = powerSpectrum(raw, fs, Math.max(0, onset - ms(19)), ms(16));
-  let lt = 0, ll = 0;
+  let lt = 0, ll = 0, lowNow = 0, lowBefore = 0;
   for (let k = 1; k < long.power.length; k++) {
     const f = k * long.binHz;
     if (f < 100 || f > 16000) continue;
-    const p = Math.max(0, long.power[k] - longPre.power[k]);
+    if (f >= 150 && f < 800) { lowNow += long.power[k]; lowBefore += longPre.power[k]; }
+    // over-subtract (x3): a wind gust's leftovers must not look like a thud's body
+    const p = Math.max(0, long.power[k] - 3 * longPre.power[k]);
     lt += p; if (f < 800) ll += p;
   }
   const bodyLowRatio = lt ? ll / lt : 0;
+  // how much the low band jumped compared with just before (dB): a thud or
+  // pad shakes the low end, a nick hardly touches it
+  const lowRiseDb = 10 * Math.log10((lowNow + 1e-12) / (lowBefore + 1e-12));
 
   const harm = harmonicity(raw, fs, onset + ms(5), 40);
   // sustain: energy 8-60 ms after the onset relative to the peak. A nick is
@@ -91,6 +96,7 @@ export function transientFeatures(raw, xhp, fs, ev) {
     highRatio: tot ? hi / tot : 0,
     lowRatio: tot ? lo / tot : 0,
     bodyLowRatio,
+    lowRiseDb,
     flatness,
     harmonicity: harm.score,
     sustain,
