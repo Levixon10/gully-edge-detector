@@ -85,7 +85,7 @@ function renderSummary() {
     const kinds = [...new Set(r.candidates.map(e => CLASSES[e.cls]?.label ?? e.cls))].join(', ');
     reason = `Sounds near the ball, but not like bat: ${kinds}.`;
   }
-  if (r.masking > 0.3 && r.verdict === 'NO EDGE') reason += ' A pad/ground sound at the same moment could hide a faint nick.';
+  if (r.masking > 0.3 && r.verdict === 'NO EDGE') reason += ' Other loud sound at that moment (pad, ground, shouting) could hide a faint nick — doubtful.';
   $('#res-reason').textContent = reason;
 
   const chips = $('#res-events');
