@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>Gully Edge</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- HOME -->
+<section id="screen-home" class="screen active">
+  <header class="brand">
+    <img src="icons/icon.svg" alt="" width="48" height="48">
+    <div>
+      <h1>Gully Edge</h1>
+      <div class="muted small">Phone snickometer: did the ball touch the bat?</div>
+    </div>
+  </header>
+  <div id="home-status" class="card status"></div>
+  <nav class="menu">
+    <button class="big primary" data-go="live">🎙️ Start listening<span class="sub">Phone behind the stumps</span></button>
+    <button class="big" data-go="setup">🛠️ Setup<span class="sub">Bat zone · sync · noise · teach my bat</span></button>
+    <button class="big" id="go-demo">🎬 Demo<span class="sub">Try it on recorded-style sounds</span></button>
+    <button class="big" data-go="history">📜 History</button>
+    <button class="big" data-go="settings">⚙️ Settings</button>
+    <button class="big" data-go="help">❓ How to use</button>
+  </nav>
+</section>
+
+<!-- LIVE -->
+<section id="screen-live" class="screen camera-screen">
+  <div class="stage">
+    <video id="live-video" playsinline muted></video>
+    <canvas id="live-overlay"></canvas>
+  </div>
+  <div class="hud top">
+    <button class="pill" data-go="home">←</button>
+    <span id="live-mic" class="pill">Mic…</span>
+    <span id="live-timing" class="pill">Timing…</span>
+  </div>
+  <div class="hud bottom column">
+    <canvas id="live-trace" width="600" height="80" class="trace"></canvas>
+    <button id="live-check" class="appeal">CHECK EDGE</button>
+    <div class="muted small center-text">Press right after the ball passes the bat (within ~3 s).</div>
+  </div>
+</section>
+
+<!-- PROCESSING -->
+<section id="screen-processing" class="screen center">
+  <h2>Listening back…</h2>
+  <p id="proc-step" class="muted"></p>
+</section>
+
+<!-- RESULT -->
+<section id="screen-result" class="screen">
+  <div class="result-head">
+    <button class="pill" id="res-back">←</button>
+    <div id="res-verdict" class="verdict">–</div>
+    <div class="conf"><span id="res-conf">–</span><small class="muted">confidence</small></div>
+  </div>
+  <p id="res-reason" class="reason"></p>
+  <canvas id="res-snicko" class="snicko" height="180"></canvas>
+  <div class="row">
+    <input id="res-zoom" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Zoom">
+    <button id="res-play" class="pill">▶ Slow-mo</button>
+  </div>
+  <div id="res-video-wrap" class="video-wrap">
+    <canvas id="res-frame"></canvas>
+    <input id="res-scrub" type="range" min="0" max="0" value="0" aria-label="Frame">
+  </div>
+  <div id="res-events" class="events"></div>
+  <p id="res-detail" class="muted small"></p>
+  <div class="row wrap">
+    <button id="res-manual" class="pill">✋ Tap waveform to set ball time</button>
+    <button id="res-teach-edge" class="pill">👍 That was a nick (teach)</button>
+    <button id="res-teach-pad" class="pill">👎 That was pad/ground (teach)</button>
+    <button id="res-share" class="pill">⤴ Share clip</button>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="screen-setup" class="screen">
+  <div class="row"><button class="pill" data-go="home">←</button><h2>Setup</h2></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="zone">Bat zone</button>
+    <button class="tab" data-tab="sync">Clap sync</button>
+    <button class="tab" data-tab="noise">Noise</button>
+    <button class="tab" data-tab="teach">Teach my bat</button>
+    <button class="tab" data-tab="mic">Mic check</button>
+  </div>
+  <div class="stage inline">
+    <video id="setup-video" playsinline muted></video>
+    <canvas id="setup-overlay"></canvas>
+  </div>
+  <div id="tab-zone" class="tabpane">
+    <p>Drag a box around where the bat meets the ball (just in front of the batter's crease). The app watches this box to know <b>when</b> the ball passed the bat, and only listens around that moment.</p>
+    <div class="row"><button id="zone-clear" class="pill">Clear</button><button id="zone-save" class="pill primary">Save zone</button></div>
+  </div>
+  <div id="tab-sync" class="tabpane hidden">
+    <p>Phone cameras show the picture a little late. Stand in the bat zone and clap 4–5 times, about a second apart, then press Measure.</p>
+    <div class="row"><button id="sync-run" class="pill primary">Record 6 s &amp; measure</button><span id="sync-out" class="muted"></span></div>
+  </div>
+  <div id="tab-noise" class="tabpane hidden">
+    <p>Record 5 seconds of the usual ground noise (traffic, chatter, wind) with nobody batting. It is subtracted before listening for nicks.</p>
+    <div class="row"><button id="noise-run" class="pill primary">Record 5 s of background</button><button id="noise-clear" class="pill">Forget</button><span id="noise-out" class="muted"></span></div>
+  </div>
+  <div id="tab-teach" class="tabpane hidden">
+    <p>Tap your bat's edge with the ball (or drop the ball onto the bat edge) near the stumps. Each sharp tap is saved as an example of a nick. Do the same for pad/ground to teach what is <i>not</i> a nick.</p>
+    <div class="row wrap">
+      <button id="teach-edge" class="pill primary">Record nicks (5 s)</button>
+      <button id="teach-pad" class="pill">Record pad / ground (5 s)</button>
+      <button id="teach-clear" class="pill">Forget all</button>
+    </div>
+    <p id="teach-out" class="muted"></p>
+  </div>
+  <div id="tab-mic" class="tabpane hidden">
+    <p>Checks that the phone gives raw sound (no call-style noise suppression, which deletes clicks).</p>
+    <pre id="mic-out" class="card small"></pre>
+    <canvas id="mic-trace" width="600" height="80" class="trace"></canvas>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section id="screen-demo" class="screen">
+  <div class="row"><button class="pill" data-go="home">←</button><h2>Demo</h2></div>
+  <p class="muted">Each scene is a few seconds of synthetic ground sound with a ball passing the bat. Pick one and see what the snickometer says.</p>
+  <div id="demo-list" class="menu"></div>
+</section>
+
+<!-- HISTORY -->
+<section id="screen-history" class="screen">
+  <div class="row"><button class="pill" data-go="home">←</button><h2>History</h2><button id="hist-clear" class="pill">Clear</button></div>
+  <div id="hist-list" class="list"></div>
+</section>
+
+<!-- SETTINGS -->
+<section id="screen-settings" class="screen">
+  <div class="row"><button class="pill" data-go="home">←</button><h2>Settings</h2></div>
+  <form id="settings-form" class="form"></form>
+</section>
+
+<!-- HELP -->
+<section id="screen-help" class="screen">
+  <div class="row"><button class="pill" data-go="home">←</button><h2>How to use</h2></div>
+  <div id="help-body" class="prose"></div>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
