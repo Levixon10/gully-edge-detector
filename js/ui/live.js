@@ -6,6 +6,7 @@ import { LiveTrace } from './snicko.js';
 import { biquadCoeffs } from '../dsp/biquad.js';
 import { runCheck } from './check.js';
 import { state } from '../state.js';
+import { keepAwake, allowSleep } from '../wakeLock.js';
 
 let unsub = null;
 let raf = 0;
@@ -83,11 +84,12 @@ export function initLive() {
       $('#live-video').classList.toggle('hidden', !state.camera);
       if (state.camera) v.onloadedmetadata = drawZone;
       drawZone();
+      keepAwake();
       startTrace();
       updateStatus();
       const tick = () => { updateStatus(); raf = setTimeout(tick, 1000); };
       tick();
     },
-    leave() { unsub?.(); unsub = null; clearTimeout(raf); },
+    leave() { unsub?.(); unsub = null; clearTimeout(raf); allowSleep(); },
   });
 }
