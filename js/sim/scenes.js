@@ -16,6 +16,12 @@ export const SCENES = [
   { name: 'Clean miss, fielders chatting', edge: false, noisy: true, build: (fs, r) => ({ events: [
     { at: r.ballAt - 0.2, sound: snd.voice(fs, { seed: r.seed, f0: 210, durMs: 300 }), gain: 0.3 },
     { at: r.ballAt + 0.1, sound: snd.voice(fs, { seed: r.seed + 1, f0: 130, durMs: 500 }), gain: 0.3 }] }) },
+  { name: 'Nick under a simultaneous appeal', edge: true, build: (fs, r) => ({ events: [
+    { at: r.ballAt - 0.05, sound: snd.voice(fs, { seed: r.seed, f0: 170 + 30 * (r.seed % 3), durMs: 600 }), gain: 0.8 },
+    { at: r.ballAt, sound: snd.edgeClick(fs, { seed: r.seed }), gain: 0.12 }] }) },
+  { name: 'Bird chirps as the ball passes', edge: false, build: (fs, r) => ({ events: [
+    { at: r.ballAt - 0.03, sound: snd.birdChirp(fs, { seed: r.seed }), gain: 0.2 },
+    { at: r.ballAt + 0.15, sound: snd.birdChirp(fs, { seed: r.seed + 1 }), gain: 0.15 }] }) },
   { name: 'Leather ball, thin nick', edge: true, ball: 'leather', build: (fs, r) => ({ events: [
     { at: r.ballAt, sound: snd.edgeClick(fs, { ball: 'leather', seed: r.seed, thickness: 0 }), gain: 0.06 }] }) },
 ];
