@@ -35,8 +35,9 @@ export class CameraRecorder {
 
   loop() {
     const v = this.video;
+    const gen = this.gen = (this.gen || 0) + 1; // a restart retires the old loop
     const onFrame = (now, meta) => {
-      if (this.stopped) return;
+      if (this.stopped || gen !== this.gen) return;
       // capture time if the browser knows it (page clock), else when it is shown
       const shown = meta?.captureTime ?? meta?.expectedDisplayTime ?? now;
       const t = this.toAudioTime(shown);
