@@ -10,7 +10,8 @@ const tf = (k, v) => (['attackMs', 'decayMs', 'durMs', 'centroidHz'].includes(k)
 export function learnClass(samples) {
   const stats = {};
   for (const k of FEATURE_KEYS) {
-    const xs = samples.map(s => tf(k, s[k]));
+    const xs = samples.filter(s => Number.isFinite(s[k])).map(s => tf(k, s[k]));
+    if (!xs.length) { stats[k] = { mean: 0, sd: 1e9 }; continue; }
     const m = xs.reduce((a, b) => a + b, 0) / xs.length;
     const v = xs.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, xs.length - 1);
     // floor on the spread so a handful of samples doesn't make it brittle
@@ -24,7 +25,8 @@ export function logLikelihood(model, f) {
   let ll = 0;
   for (const k of FEATURE_KEYS) {
     const { mean, sd } = model.stats[k];
-    const z = (tf(k, f[k] ?? mean) - mean) / sd;
+    if (!Number.isFinite(f[k])) continue;
+    const z = (tf(k, f[k]) - mean) / sd;
     ll += -0.5 * z * z - Math.log(sd);
   }
   return ll;
