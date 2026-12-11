@@ -44,26 +44,20 @@ export function transientFeatures(raw, xhp, fs, ev) {
   const ev16 = powerSpectrum(raw, fs, Math.max(0, onset - ms(0.5)), ms(winMs));
   // Local background: the same length just before the sound. Subtracting it
   // keeps wind and crowd (which dominate the raw spectrum) out of the features.
-  const pre = powerSpectrum(raw, fs, Math.max(0, onset - ms(winMs + 3)), ms(winMs));
+  // Several "before" windows, max per bin: a voice's level in a few-ms
+  // window swings with where the glottal pulses fall; the max covers that.
+  const preMax = new Float64Array(ev16.power.length);
+  for (let j = 0; j < 4; j++) {
+    const pre = powerSpectrum(raw, fs, Math.max(0, onset - ms(winMs + 3 + j * 0.75 * winMs)), ms(winMs));
+    for (let k = 0; k < preMax.length; k++) preMax[k] = Math.max(preMax[k], pre.power[k]);
+  }
   const binHz = ev16.binHz;
-  const power = ev16.power.map((p, k) => Math.max(0, p - pre.power[k]));
-  let tot = 0, cen = 0, hi = 0, lo = 0, logSum = 0, cnt = 0;
-  for (let k = 1; k < power.length; k++) {
-    const f = k * binHz, p = power[k];
-    if (f < 100 || f > 16000) continue;
-    tot += p; cen += f * p;
-    if (f >= 2000) hi += p;
-    if (f < 800) lo += p;
-  }
-  // flatness over 0.5-12 kHz, with a small floor so subtracted-out bins don't dominate
-  let bandSum = 0, bandN = 0;
-  for (let k = 1; k < power.length; k++) { const f = k * binHz; if (f >= 500 && f <= 12000) { bandSum += power[k]; bandN++; } }
-  const eps = 1e-3 * bandSum / Math.max(1, bandN) + 1e-20;
-  for (let k = 1; k < power.length; k++) {
-    const f = k * binHz;
-    if (f >= 500 && f <= 12000) { logSum += Math.log(power[k] + eps); cnt++; }
-  }
-  const flatness = cnt ? Math.exp(logSum / cnt) / (bandSum / bandN + eps) : 0;
+  const { centroidHz, highRatio, lowRatio, flatness } = excessSpectrum(ev16.power, preMax, binHz);
+  // How much the 4 kHz+ band jumped vs. just before (dB): a nick is new
+  // energy up there; a voice wobbling or a crowd murmur is not.
+  let hn = 0, hb = 0;
+  for (let k = Math.ceil(4000 / binHz); k * binHz < 16000 && k < preMax.length; k++) { hn += ev16.power[k]; hb += preMax[k]; }
+  const hfRiseDb = 10 * Math.log10((hn + 1e-14) / (hb + 1e-14));
 
   // Body of the sound over 16 ms (background-subtracted): thuds and pads
   // carry most of their energy below 800 Hz once the first crack is over.
@@ -84,22 +78,76 @@ export function transientFeatures(raw, xhp, fs, ev) {
   const lowRiseDb = 10 * Math.log10((lowNow + 1e-12) / (lowBefore + 1e-12));
 
   const harm = harmonicity(raw, fs, onset + ms(5), 40);
-  // sustain: energy 8-60 ms after the onset relative to the peak. A nick is
-  // over in a few ms; a voice or a rattle keeps going.
-  let sus = 0, sn = 0;
+  // ...and just before it: if the sound was already periodic, the voice was
+  // there before this onset (someone shouting through the nick), so the
+  // periodicity is not evidence about the onset itself.
+  const preHarm = harmonicity(raw, fs, onset - ms(45), 40);
+  // sustain: energy 8-60 ms after the onset relative to the peak, minus what
+  // was already there before. A nick is over in a few ms; a voice or a rattle
+  // that starts here keeps going.
+  let sus = 0, sn = 0, bef = 0, bn = 0;
   for (let i = onset + ms(8); i < Math.min(xhp.length, onset + ms(60)); i++) { sus += xhp[i] * xhp[i]; sn++; }
+  for (let i = Math.max(0, onset - ms(56)); i < onset - ms(4); i++) { bef += xhp[i] * xhp[i]; bn++; }
+  sus = Math.max(0, sus / Math.max(1, sn) - bef / Math.max(1, bn)) * sn;
   const sustain = sn ? Math.sqrt(sus / sn) / (peak || 1) : 0;
   return {
     time: ev.time, sample: ev.sample, snrDb: ev.snrDb,
     attackMs, decayMs, durMs,
-    centroidHz: tot ? cen / tot : 0,
-    highRatio: tot ? hi / tot : 0,
-    lowRatio: tot ? lo / tot : 0,
+    centroidHz, highRatio, lowRatio, hfRiseDb,
     bodyLowRatio,
     lowRiseDb,
     flatness,
     harmonicity: harm.score,
+    preHarmonicity: preHarm.score,
     sustain,
     f0: harm.f0,
+  };
+}
+
+// ~1/3-octave-ish bands. Comparing whole bands (not single FFT bins) between
+// "during" and "just before" survives a voice whose pitch glides: harmonic k
+// moves k times as far as the fundamental, so bins don't line up, bands do.
+const BANDS = [250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000];
+
+/**
+ * Shape of what the new sound added on top of what was already there.
+ * Excess per band = now - 2 x before (over-subtracted: a wavering voice or
+ * crowd must vanish). Flatness is measured on the raw bins of the bands the
+ * new sound dominates (now > 3 x before), so a nick riding on a shout is
+ * judged by its own noise-like spectrum, and a whistle by its peaky one.
+ */
+export function excessSpectrum(now, before, binHz) {
+  const nb = BANDS.length - 1;
+  const bn = new Float64Array(nb), bb = new Float64Array(nb);
+  for (let k = 1; k < now.length; k++) {
+    const f = k * binHz;
+    if (f < BANDS[0] || f >= BANDS[nb]) continue;
+    let j = 0;
+    while (f >= BANDS[j + 1]) j++;
+    bn[j] += now[k]; bb[j] += before[k];
+  }
+  let tot = 0, cen = 0, hi = 0, lo = 0;
+  const dominant = [];
+  for (let j = 0; j < nb; j++) {
+    const ex = Math.max(0, bn[j] - 2 * bb[j]);
+    const fc = Math.sqrt(BANDS[j] * BANDS[j + 1]);
+    tot += ex; cen += fc * ex;
+    if (BANDS[j] >= 2000 || fc >= 2000) hi += ex;
+    if (BANDS[j + 1] <= 800 || fc < 800) lo += ex;
+    if (bn[j] > 3 * bb[j] && BANDS[j] >= 400 && BANDS[j] < 12000) dominant.push(j);
+  }
+  // flatness of the raw bins in dominant bands (geometric / arithmetic mean)
+  let logSum = 0, sum = 0, n = 0;
+  for (const j of dominant) {
+    for (let k = Math.ceil(BANDS[j] / binHz); k * binHz < BANDS[j + 1] && k < now.length; k++) {
+      logSum += Math.log(now[k] + 1e-24); sum += now[k]; n++;
+    }
+  }
+  const flatness = n >= 6 ? Math.exp(logSum / n) / (sum / n + 1e-24) : 0.2;
+  return {
+    centroidHz: tot ? cen / tot : 0,
+    highRatio: tot ? hi / tot : 0,
+    lowRatio: tot ? lo / tot : 0,
+    flatness,
   };
 }
