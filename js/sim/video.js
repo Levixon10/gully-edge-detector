@@ -31,7 +31,7 @@ export function renderDemoFrames({ t0, seconds, ballAt, fps = 60, w = 240, h = 1
     }
     for (const dx of [-3, 0, 3]) for (let y = Math.round(h * 0.42); y < h * 0.56; y++) put(Math.round(w / 2 + dx), y, 245, 240, 220);
     // batter: body + bat that swings a little near the ball time
-    const bx = Math.round(w * 0.47), swing = Math.max(0, 1 - Math.abs(t - ballAt) / 0.25);
+    const bx = Math.round(w * 0.47), swing = Math.max(0, 1 - Math.abs(t - ballAt) / 0.06);
     for (let y = Math.round(h * 0.3); y < h * 0.6; y++) for (let x = bx - 6; x < bx + 2; x++) put(x, y, 235, 235, 240);
     for (let k = 0; k < 18; k++) put(Math.round(bx + 4 + k * 0.3 + swing * k * 0.4), Math.round(h * 0.5 + k), 120, 80, 40);
     // ball: from the near end (big, bottom) to the bat (small, centre)
