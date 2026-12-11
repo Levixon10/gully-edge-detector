@@ -18,12 +18,23 @@ import { templateEdgeProb } from '../classify/templates.js';
 export function analyseAudio({ audio, fs, settings, noiseProfile = null, templates = null, centre = null }) {
   const clean = noiseProfile && settings.noiseGate ? spectralGate(audio, noiseProfile) : audio;
   const hp = highpass(clean, fs, settings.highpassHz);
-  const raw = detectTransients(hp, fs, { thresholdDb: thresholdFromSensitivity(settings.sensitivity) });
+  const thresholdDb = thresholdFromSensitivity(settings.sensitivity);
+  // Detect in two bands: the main high-pass, and a "nick band" above 3 kHz
+  // where voices, crowd and wind have almost nothing — faint edges stand out.
+  const nick = highpass(clean, fs, Math.max(3000, settings.highpassHz));
+  const raw = mergeEvents(
+    detectTransients(hp, fs, { thresholdDb }).map(e => ({ ...e, band: 'main' })),
+    detectTransients(nick, fs, { thresholdDb }).map(e => ({ ...e, band: 'nick' })),
+    fs,
+  );
+  // Spectra are measured above 250 Hz: wind on the mic lives below that and
+  // would otherwise swamp a faint nick (thud/pad bodies are still visible).
+  const spec = highpass(clean, fs, 250);
 
   const half = (settings.windowMs ?? 120) / 1000;
   const sigma = half / 1.5;
   const events = raw.map(ev => {
-    const f = transientFeatures(clean, hp, fs, ev);
+    const f = transientFeatures(spec, ev.band === 'nick' ? nick : hp, fs, ev);
     const probs = classifyRules(f, settings.ball);
     const pt = templateEdgeProb(templates, f);
     const pEdge = pt === null ? probs.edge : 0.5 * probs.edge + 0.5 * pt;
@@ -56,4 +67,17 @@ export function analyseAudio({ audio, fs, settings, noiseProfile = null, templat
     confidence = (1 - score) * (1 - 0.5 * masking) * (timingKnown ? 1 : 0.8);
   }
   return { verdict, confidence, best, events, candidates, hp, clean, centre, masking, timingKnown };
+}
+
+/** Union of two event lists; events within 3 ms are the same sound (keep the stronger). */
+export function mergeEvents(a, b, fs) {
+  const all = [...a, ...b].sort((x, y) => x.sample - y.sample);
+  const out = [];
+  for (const e of all) {
+    const last = out[out.length - 1];
+    if (last && e.sample - last.sample < 0.003 * fs) {
+      if (e.snrDb > last.snrDb) out[out.length - 1] = e;
+    } else out.push(e);
+  }
+  return out;
 }
