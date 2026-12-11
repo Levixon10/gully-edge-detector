@@ -1,7 +1,11 @@
 // Offline cache for the whole app (bump CACHE when shipping changes).
 const CACHE = 'gully-edge-v1';
 const FILES = [
-  './', './index.html', './manifest.webmanifest', './css/app.css', './icons/icon.svg',
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './icons/icon.svg',
   './js/app.js',
   './js/audio/mic.js',
   './js/audio/recorder.worklet.js',
@@ -45,6 +49,7 @@ const FILES = [
   './js/video/camera.js',
   './js/video/frames.js',
   './js/video/motion.js',
+  './js/wakeLock.js',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
