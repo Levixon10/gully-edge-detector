@@ -38,7 +38,15 @@ export function transientFeatures(raw, xhp, fs, ev) {
 
   // spectrum of the raw sound just after the onset (~16 ms)
   const onset = from + i10 * hop;
-  const { power, binHz } = powerSpectrum(raw, fs, Math.max(0, onset - ms(1)), ms(16));
+  // A short window (matched to the sound, 4-16 ms) keeps a brief nick from
+  // being drowned by the background in the rest of the window.
+  const winMs = Math.min(16, Math.max(4, 2.5 * durMs));
+  const ev16 = powerSpectrum(raw, fs, Math.max(0, onset - ms(0.5)), ms(winMs));
+  // Local background: the same length just before the sound. Subtracting it
+  // keeps wind and crowd (which dominate the raw spectrum) out of the features.
+  const pre = powerSpectrum(raw, fs, Math.max(0, onset - ms(winMs + 3)), ms(winMs));
+  const binHz = ev16.binHz;
+  const power = ev16.power.map((p, k) => Math.max(0, p - pre.power[k]));
   let tot = 0, cen = 0, hi = 0, lo = 0, logSum = 0, cnt = 0;
   for (let k = 1; k < power.length; k++) {
     const f = k * binHz, p = power[k];
@@ -46,12 +54,29 @@ export function transientFeatures(raw, xhp, fs, ev) {
     tot += p; cen += f * p;
     if (f >= 2000) hi += p;
     if (f < 800) lo += p;
-    if (f >= 500 && f <= 12000) { logSum += Math.log(p + 1e-20); cnt++; }
   }
-  const band = [];
-  for (let k = 1; k < power.length; k++) { const f = k * binHz; if (f >= 500 && f <= 12000) band.push(power[k]); }
-  const arith = band.reduce((s, v) => s + v, 0) / Math.max(1, band.length);
-  const flatness = cnt ? Math.exp(logSum / cnt) / (arith || 1) : 0;
+  // flatness over 0.5-12 kHz, with a small floor so subtracted-out bins don't dominate
+  let bandSum = 0, bandN = 0;
+  for (let k = 1; k < power.length; k++) { const f = k * binHz; if (f >= 500 && f <= 12000) { bandSum += power[k]; bandN++; } }
+  const eps = 1e-3 * bandSum / Math.max(1, bandN) + 1e-20;
+  for (let k = 1; k < power.length; k++) {
+    const f = k * binHz;
+    if (f >= 500 && f <= 12000) { logSum += Math.log(power[k] + eps); cnt++; }
+  }
+  const flatness = cnt ? Math.exp(logSum / cnt) / (bandSum / bandN + eps) : 0;
+
+  // Body of the sound over 16 ms (background-subtracted): thuds and pads
+  // carry most of their energy below 800 Hz once the first crack is over.
+  const long = powerSpectrum(raw, fs, Math.max(0, onset - ms(0.5)), ms(16));
+  const longPre = powerSpectrum(raw, fs, Math.max(0, onset - ms(19)), ms(16));
+  let lt = 0, ll = 0;
+  for (let k = 1; k < long.power.length; k++) {
+    const f = k * long.binHz;
+    if (f < 100 || f > 16000) continue;
+    const p = Math.max(0, long.power[k] - longPre.power[k]);
+    lt += p; if (f < 800) ll += p;
+  }
+  const bodyLowRatio = lt ? ll / lt : 0;
 
   const harm = harmonicity(raw, fs, onset + ms(5), 40);
   // sustain: energy 8-60 ms after the onset relative to the peak. A nick is
@@ -65,6 +90,7 @@ export function transientFeatures(raw, xhp, fs, ev) {
     centroidHz: tot ? cen / tot : 0,
     highRatio: tot ? hi / tot : 0,
     lowRatio: tot ? lo / tot : 0,
+    bodyLowRatio,
     flatness,
     harmonicity: harm.score,
     sustain,
