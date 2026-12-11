@@ -1,5 +1,7 @@
 // Audio in, EDGE / NO EDGE out.
 import { highpass } from '../dsp/biquad.js';
+import { rmsEnvelope } from '../dsp/envelope.js';
+import { percentile, median, db } from '../dsp/stats.js';
 import { detectTransients, thresholdFromSensitivity } from '../dsp/onsets.js';
 import { transientFeatures } from '../dsp/features.js';
 import { spectralGate } from '../dsp/spectralGate.js';
@@ -60,6 +62,16 @@ export function analyseAudio({ audio, fs, settings, noiseProfile = null, templat
     // a thud or pad hit at the same instant can.
     const hides = e.probs.thud + e.probs.pad + 0.3 * e.probs.voice;
     masking = Math.max(masking, hides * Math.min(1, e.snrDb / 30) * e.weight);
+  }
+  // Loud nick band during the window (a shout, a rattle) could bury a faint
+  // nick: compare its level there with the quiet level of the clip.
+  if (centre !== null) {
+    const { env, hop } = rmsEnvelope(nick, fs, 1, 2);
+    const a = Math.max(0, Math.floor((centre - half) * fs / hop)), b = Math.min(env.length, Math.ceil((centre + half) * fs / hop));
+    if (b > a) {
+      const busyDb = db(median(env.subarray(a, b)) / Math.max(1e-6, percentile(env, 10)));
+      masking = Math.max(masking, Math.min(1, Math.max(0, (busyDb - 6) / 20)));
+    }
   }
   const timingKnown = centre !== null;
   let verdict, confidence;
