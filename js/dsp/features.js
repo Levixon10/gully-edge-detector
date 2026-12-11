@@ -15,9 +15,9 @@ export function transientFeatures(raw, xhp, fs, ev) {
   // fine envelope of the high-passed signal around the event
   const from = Math.max(0, ev.sample - ms(6)), to = Math.min(xhp.length, ev.sample + ms(80));
   const { env, hop } = rmsEnvelope(xhp.subarray(from, to), fs, 0.125, 0.25);
-  let pk = 0;
   const centre = Math.round((ev.sample - from) / hop);
-  for (let i = Math.max(0, centre - 16); i < Math.min(env.length, centre + 16); i++) if (env[i] > env[pk] || pk < centre - 16) pk = i;
+  let pk = Math.max(0, Math.min(env.length - 1, centre - 16));
+  for (let i = pk; i < Math.min(env.length, centre + 16); i++) if (env[i] > env[pk]) pk = i;
   const peak = env[pk] || 1e-9;
   const floor = ev.floor || peak / 100;
   // attack: 10% -> 90% of the peak (walking backwards)
@@ -54,6 +54,11 @@ export function transientFeatures(raw, xhp, fs, ev) {
   const flatness = cnt ? Math.exp(logSum / cnt) / (arith || 1) : 0;
 
   const harm = harmonicity(raw, fs, onset + ms(5), 40);
+  // sustain: energy 8-60 ms after the onset relative to the peak. A nick is
+  // over in a few ms; a voice or a rattle keeps going.
+  let sus = 0, sn = 0;
+  for (let i = onset + ms(8); i < Math.min(xhp.length, onset + ms(60)); i++) { sus += xhp[i] * xhp[i]; sn++; }
+  const sustain = sn ? Math.sqrt(sus / sn) / (peak || 1) : 0;
   return {
     time: ev.time, sample: ev.sample, snrDb: ev.snrDb,
     attackMs, decayMs, durMs,
@@ -62,6 +67,7 @@ export function transientFeatures(raw, xhp, fs, ev) {
     lowRatio: tot ? lo / tot : 0,
     flatness,
     harmonicity: harm.score,
+    sustain,
     f0: harm.f0,
   };
 }
