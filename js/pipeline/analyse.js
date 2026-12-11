@@ -54,8 +54,10 @@ export function analyseAudio({ audio, fs, settings, noiseProfile = null, templat
   let masking = 0;
   for (const e of candidates) {
     if (e === best && score >= 0.5) continue;
-    const other = 1 - e.pEdge;
-    masking = Math.max(masking, other * Math.min(1, e.snrDb / 30) * e.weight);
+    // A voice is mostly below the nick band and can't hide a nick well;
+    // a thud or pad hit at the same instant can.
+    const hides = e.probs.thud + e.probs.pad + 0.3 * e.probs.voice;
+    masking = Math.max(masking, hides * Math.min(1, e.snrDb / 30) * e.weight);
   }
   const timingKnown = centre !== null;
   let verdict, confidence;
