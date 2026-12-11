@@ -4,12 +4,16 @@ import { $, registerScreen, go, toast } from './dom.js';
 import { startDevices, grabRecent } from '../devices.js';
 import { LiveTrace } from './snicko.js';
 import { biquadCoeffs } from '../dsp/biquad.js';
-import { runCheck } from './check.js';
+import { runCheck, analyse, showCheck } from './check.js';
+import { autoTrigger } from '../pipeline/auto.js';
 import { state } from '../state.js';
 import { keepAwake, allowSleep } from '../wakeLock.js';
 
 let unsub = null;
 let raf = 0;
+let autoTimer = 0;
+let lastAutoT = -Infinity;
+let lastAuto = null;   // { rec, result, at }
 
 function drawZone() {
   const c = $('#live-overlay'), v = $('#live-video');
@@ -68,8 +72,27 @@ async function check() {
   } finally { btn.disabled = false; }
 }
 
+/** Every 250 ms: did a ball just pass the bat zone? Then check it quietly. */
+function autoTick() {
+  autoTimer = setTimeout(autoTick, 250);
+  const s = state.settings;
+  if (!s.autoCheck || !state.camera || !state.batZone || !state.mic?.running) return;
+  const now = state.mic.now();
+  const frames = state.camera.ring.between(now - 2, now);
+  const peak = autoTrigger(frames, state.batZone, now - s.syncOffsetMs / 1000, lastAutoT);
+  if (!peak) return;
+  lastAutoT = peak.t;
+  const rec = grabRecent(2.5);
+  const result = analyse(rec);
+  lastAuto = { rec, result, at: Date.now() };
+  const b = $('#live-last');
+  b.textContent = `Last ball: ${result.verdict} ${Math.round(result.confidence * 100)}%`;
+  b.className = `pill ${result.verdict === 'EDGE' ? 'edge' : 'noedge'}`;
+}
+
 export function initLive() {
   $('#live-check').addEventListener('click', check);
+  $('#live-last').addEventListener('click', () => { if (lastAuto) showCheck(lastAuto.rec, lastAuto.result, true); });
   addEventListener('resize', drawZone);
   registerScreen('live', {
     async enter() {
@@ -89,7 +112,9 @@ export function initLive() {
       updateStatus();
       const tick = () => { updateStatus(); raf = setTimeout(tick, 1000); };
       tick();
+      clearTimeout(autoTimer);
+      autoTick();
     },
-    leave() { unsub?.(); unsub = null; clearTimeout(raf); allowSleep(); },
+    leave() { unsub?.(); unsub = null; clearTimeout(raf); clearTimeout(autoTimer); allowSleep(); },
   });
 }
