@@ -19,15 +19,17 @@ export function classifyRules(f, ball = 'tennis') {
   const tonal = 8 * (f.harmonicity - 0.6);
   const lingering = 6 * (f.sustain - 0.15);
   const body = f.bodyLowRatio ?? f.lowRatio;
+  // the low band jumping by >12 dB = something heavy (bat on ground, pad, boot)
+  const shake = (f.lowRiseDb ?? 0) - 12;
 
   const scores = {
     // short, bright, noisy (not tonal), over quickly
     edge: 1.5 * sharp + 1.2 * bright + 3 * (f.flatness - 0.15) - 2.5 * Math.max(0, tonal) - Math.max(0, lingering)
-      - 6 * Math.max(0, body - 0.35) - 4 * Math.max(0, f.lowRatio - 0.3),
+      - 2 * softplus(shake / 2.5),
     // short but with a heavy low body: bat/boot on the ground, stumps knocked
-    thud: 1.2 * sharp - 0.6 * bright + 3 * (f.lowRatio - 0.4) + 6 * (body - 0.35),
+    thud: 1.2 * sharp + shake / 3 + 2 * (body - 0.35),
     // slower and dull: ball on pad or body
-    pad: 1.5 * over(f.attackMs, 1.5, 1) + over(f.decayMs, 6, 4) + 3 * (f.lowRatio - 0.4) - 0.5 * bright,
+    pad: 1.5 * over(f.attackMs, 1.5, 1) + over(f.decayMs, 6, 4) + shake / 4 + 2 * (body - 0.4) - 0.5 * bright,
     // periodic and lasting: someone shouting
     voice: tonal + lingering + 2 * (0.1 - f.flatness),
     // barely above the floor
