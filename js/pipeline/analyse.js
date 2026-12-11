@@ -19,12 +19,14 @@ export function analyseAudio({ audio, fs, settings, noiseProfile = null, templat
   const clean = noiseProfile && settings.noiseGate ? spectralGate(audio, noiseProfile) : audio;
   const hp = highpass(clean, fs, settings.highpassHz);
   const thresholdDb = thresholdFromSensitivity(settings.sensitivity);
-  // Detect in two bands: the main high-pass, and a "nick band" above 3 kHz
-  // where voices, crowd and wind have almost nothing — faint edges stand out.
-  const nick = highpass(clean, fs, Math.max(3000, settings.highpassHz));
+  // Detect in two bands: the main high-pass, and a "nick band" above 4 kHz
+  // where voices, crowd and wind have almost nothing — faint edges (even
+  // under a shout) stand out. False onsets are rare there, so its threshold
+  // is 3 dB lower; the classifier still vets every candidate.
+  const nick = highpass(clean, fs, Math.max(4000, settings.highpassHz));
   const raw = mergeEvents(
     detectTransients(hp, fs, { thresholdDb }).map(e => ({ ...e, band: 'main' })),
-    detectTransients(nick, fs, { thresholdDb }).map(e => ({ ...e, band: 'nick' })),
+    detectTransients(nick, fs, { thresholdDb: thresholdDb - 3 }).map(e => ({ ...e, band: 'nick' })),
     fs,
   );
   // Spectra are measured above 250 Hz: wind on the mic lives below that and
