@@ -53,10 +53,11 @@ export function transientFeatures(raw, xhp, fs, ev) {
   }
   const binHz = ev16.binHz;
   const { centroidHz, highRatio, lowRatio, flatness } = excessSpectrum(ev16.power, preMax, binHz);
-  // How much the 4 kHz+ band jumped vs. just before (dB): a nick is new
-  // energy up there; a voice wobbling or a crowd murmur is not.
+  // How much the 6 kHz+ band jumped vs. just before (dB): a nick is new
+  // energy up there (voices are weak above 6 kHz, nicks peak there); a
+  // voice wobbling or a crowd murmur is not.
   let hn = 0, hb = 0;
-  for (let k = Math.ceil(4000 / binHz); k * binHz < 16000 && k < preMax.length; k++) { hn += ev16.power[k]; hb += preMax[k]; }
+  for (let k = Math.ceil(6000 / binHz); k * binHz < 16000 && k < preMax.length; k++) { hn += ev16.power[k]; hb += preMax[k]; }
   const hfRiseDb = 10 * Math.log10((hn + 1e-14) / (hb + 1e-14));
 
   // Body of the sound over 16 ms (background-subtracted): thuds and pads
