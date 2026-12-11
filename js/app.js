@@ -1,5 +1,5 @@
 // Entry point: wire screens, home status, demo button, service worker.
-import { $, go, wireNavigation, registerScreen } from './ui/dom.js';
+import { $, go, wireNavigation, registerScreen, currentScreen } from './ui/dom.js';
 import { initLive } from './ui/live.js';
 import { initResult } from './ui/result.js';
 import { initSetup } from './ui/setup.js';
@@ -34,7 +34,10 @@ function init() {
   registerScreen('processing', {});
   $('#go-demo').addEventListener('click', () => go('demo'));
   // release the mic when the app is hidden (phone in pocket), re-acquire on Start
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDevices(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopDevices();
+    else if (['live', 'setup'].includes(currentScreen())) go(currentScreen()); // re-open mic/camera
+  });
   homeStatus();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
