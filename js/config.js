@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   syncOffsetMs: 0,           // audio minus video delay (set by the clap sync)
   noiseGate: true,           // subtract the recorded background noise profile
   announce: true,            // speak the result
+  autoCheck: true,           // check every ball the camera sees pass the bat
 };
 
 // What each ball tends to sound like when it nicks the bat.
