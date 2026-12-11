@@ -52,6 +52,9 @@ p { line-height: 1.45; }
   background: var(--edge); color: #fff; box-shadow: 0 8px 30px #ef444466; }
 .appeal:active { transform: scale(.96); }
 .appeal:disabled { background: #555; box-shadow: none; }
+#live-last { margin-left: auto; font-weight: 800; }
+#live-last.edge { background: var(--edge); color: #fff; border-color: var(--edge); }
+#live-last.noedge { background: var(--noedge); color: #04220f; border-color: var(--noedge); }
 #live-mic.ok, #live-timing.ok { color: var(--noedge); } #live-mic.bad, #live-timing.bad { color: var(--accent); }
 
 /* result */
