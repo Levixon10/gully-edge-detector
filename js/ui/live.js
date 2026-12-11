@@ -79,7 +79,8 @@ function autoTick() {
   if (!s.autoCheck || !state.camera || !state.batZone || !state.mic?.running) return;
   const now = state.mic.now();
   const frames = state.camera.ring.between(now - 2, now);
-  const peak = autoTrigger(frames, state.batZone, now - s.syncOffsetMs / 1000, lastAutoT);
+  // frames run `lag` behind the sound: on the video clock "now" is now + lag
+  const peak = autoTrigger(frames, state.batZone, now + s.syncOffsetMs / 1000, lastAutoT);
   if (!peak) return;
   lastAutoT = peak.t;
   const rec = grabRecent(2.5);
