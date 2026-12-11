@@ -33,7 +33,7 @@ export function motionSeries(frames, w, box) {
 export function motionPeak(series, { minRatio = 3 } = {}) {
   if (series.length < 3) return null;
   const ms = series.map(s => s.m).sort((a, b) => a - b);
-  const base = ms[Math.floor(ms.length / 2)] + 0.5;
+  const base = ms[Math.floor(ms.length / 2)] + 0.05; // tiny floor: a far ball is only a few pixels
   let k = 0;
   for (let i = 1; i < series.length; i++) if (series[i].m > series[k].m) k = i;
   if (series[k].m < minRatio * base) return null;
