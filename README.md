@@ -47,13 +47,15 @@ unless you press *Share clip*.
 
 ## Use it
 
-1. Serve it over https. Phones only give web pages the mic or camera on
+**Open it on your phone:** <https://levixon10.github.io/gully-edge-detector/>.
+Use *Add to Home Screen* and it works offline after that.
+
+1. To run your own copy, serve it over https. Phones only give web pages the mic or camera on
    `https://` or `localhost`.
    * On your Wi-Fi: `bash scripts/serve.sh`, then open the printed
      `https://<computer-ip>:8443/` on the phone and accept the self-signed
      certificate once.
-   * Or host the folder on any static https host. This repo is private, and
-     GitHub Pages needs a public repo on the free plan.
+   * Or host the folder on any static https host.
 2. Put the phone 1–3 m behind the batter's stumps (keeper position, or on a
    bag), in landscape, mic towards the batter, camera on the bat area. Shield
    it from wind.
